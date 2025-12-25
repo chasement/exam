@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Navigation;
+using System.Windows.Shapes;
+
+namespace wpftest
+{
+    /// <summary>
+    /// Основное окно авторизации - точка входа в приложение
+    /// </summary>
+    public partial class MainWindow : Window
+    {
+        // Счетчик неудачных попыток входа
+        private int loginAttempts = 0;
+
+        // Максимальное количество попыток перед блокировкой
+        private const int MAX_ATTEMPTS = 3;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            UpdateAttemptsLabel(); // Инициализация отображения счетчика
+        }
+
+        /// <summary>
+        /// Обработчик нажатия кнопки "ВОЙТИ"
+        /// Выполняет проверку учетных данных и авторизацию пользователя
+        /// </summary>
+        private void btnLogin_Click(object sender, RoutedEventArgs e)
+        {
+            // Получаем данные из полей ввода
+            string login = txtLogin.Text.Trim();
+            string password = txtPassword.Password;
+
+            // Проверка на пустые поля
+            if (string.IsNullOrEmpty(login) || string.IsNullOrEmpty(password))
+            {
+                lblMessage.Text = "Введите логин и пароль";
+                return; // Прерываем выполнение метода
+            }
+
+            try
+            {
+                // Подключение к базе данных с использованием using (автоматическое закрытие подключения)
+                using (var db = new testbaseEntities())
+                {
+                    // Поиск пользователя в базе данных
+                    // FirstOrDefault возвращает первого пользователя или null, если не найден
+                    var user = db.User.FirstOrDefault(u => u.Login == login &&
+                                                           u.Password == password);
+
+                    if (user != null) // Пользователь найден
+                    {
+                        // Проверка статуса аккаунта (True = активен, False = заблокирован)
+                        if (user.Status == false) // Если Status = False - заблокирован
+                        {
+                            lblMessage.Text = "Ваш аккаунт заблокирован!";
+                            return;
+                        }
+
+                        // Получаем роль пользователя из связанной таблицы Role
+                        var role = db.Role.FirstOrDefault(r => r.Role_ID == user.Role_ID);
+
+                        // Успешная авторизация - открываем окно в зависимости от роли
+                        OpenRoleWindow(role, user);
+                        loginAttempts = 0; // Сбрасываем счетчик попыток
+                        this.Hide(); // Скрываем окно авторизации
+                    }
+                    else // Пользователь не найден (неверные данные)
+                    {
+                        loginAttempts++; // Увеличиваем счетчик неудачных попыток
+                        UpdateAttemptsLabel(); // Обновляем отображение счетчика
+
+                        // Проверяем, превышено ли максимальное количество попыток
+                        if (loginAttempts >= MAX_ATTEMPTS)
+                        {
+                            // Блокировка приложения
+                            MessageBox.Show("Вы заблокированы! Превышено количество попыток входа.",
+                                          "Блокировка", MessageBoxButton.OK, MessageBoxImage.Error);
+                            Application.Current.Shutdown(); // Завершение работы приложения
+                        }
+                        else
+                        {
+                            // Показываем сообщение о неверных данных и оставшихся попытках
+                            lblMessage.Text = $"Неверный логин или пароль. Осталось попыток: {MAX_ATTEMPTS - loginAttempts}";
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // Обработка ошибок подключения к базе данных
+                MessageBox.Show($"Ошибка подключения к базе данных: {ex.Message}",
+                              "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// Обновляет текст в метке, отображающей количество попыток входа
+        /// </summary>
+        private void UpdateAttemptsLabel()
+        {
+            lblAttempts.Text = $"Попыток: {loginAttempts}/{MAX_ATTEMPTS}";
+        }
+
+        /// <summary>
+        /// Открывает соответствующее окно в зависимости от роли пользователя
+        /// </summary>
+        /// <param name="role">Роль пользователя из базы данных</param>
+        /// <param name="currentUser">Текущий авторизованный пользователь</param>
+        private void OpenRoleWindow(Role role, User currentUser)
+        {
+            if (role == null)
+            {
+                MessageBox.Show("Роль не найдена!", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Switch-конструкция для определения роли по Role_ID
+            switch (role.Role_ID)
+            {
+                case 1: // Администратор (ID=1 по вашей таблице)
+                    var adminWindow = new AdminWindow(); // Создаем окно администратора
+                    adminWindow.Show(); // Открываем окно
+                    break;
+
+                case 2: // Бухгалтер (ID=2)
+                    // Создаем стандартное окно роли с заголовком "Окно бухгалтера"
+                    var accountantWindow = new RoleWindow("Окно бухгалтера", "Бухгалтер");
+                    accountantWindow.Show();
+                    break;
+
+                case 3: // Лаборант (ID=3)
+                    var labWindow = new RoleWindow("Окно лаборанта", "Лаборант");
+                    labWindow.Show();
+                    break;
+
+                default: // Если роль не распознана
+                    MessageBox.Show("Неизвестная роль!", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    break;
+            }
+        }
+    }
+}

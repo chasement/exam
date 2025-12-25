@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+
+namespace wpftest
+{
+    /// <summary>
+    /// Универсальное окно для ролей пользователей (Бухгалтер, Лаборант)
+    /// Может быть расширено под конкретные функции каждой роли
+    /// </summary>
+    public partial class RoleWindow : Window
+    {
+        /// <summary>
+        /// Конструктор окна роли
+        /// </summary>
+        /// <param name="title">Заголовок окна</param>
+        /// <param name="roleName">Название роли для отображения</param>
+        public RoleWindow(string title, string roleName)
+        {
+            InitializeComponent();
+            tbTitle.Text = title; // Устанавливаем заголовок в текстовом блоке
+            tbRole.Text = $"Вы вошли как: {roleName}"; // Показываем роль пользователя
+            this.Title = title; // Устанавливаем заголовок окна
+        }
+
+        /// <summary>
+        /// Обработчик выхода из учетной записи
+        /// Возвращает пользователя к окну авторизации
+        /// </summary>
+        private void btnLogout_Click(object sender, RoutedEventArgs e)
+        {
+            // Ищем главное окно авторизации среди открытых окон
+            var mainWindow = Application.Current.Windows.OfType<MainWindow>().FirstOrDefault();
+            if (mainWindow != null)
+            {
+                mainWindow.Show(); // Показываем окно авторизации
+                mainWindow.txtLogin.Clear(); // Очищаем поле логина
+                mainWindow.txtPassword.Clear(); // Очищаем поле пароля
+                mainWindow.lblMessage.Text = ""; // Очищаем сообщения об ошибках
+            }
+            this.Close(); // Закрываем текущее окно роли
+        }
+
+        /// <summary>
+        /// Обработчик события закрытия окна
+        /// Обеспечивает корректное завершение приложения при закрытии всех окон
+        /// </summary>
+        protected override void OnClosed(EventArgs e)
+        {
+            base.OnClosed(e);
+
+            // Если больше нет открытых окон - завершаем приложение
+            if (Application.Current.Windows.Count == 0)
+            {
+                Application.Current.Shutdown();
+            }
+        }
+    }
+}
